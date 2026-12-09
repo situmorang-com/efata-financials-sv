@@ -1,3 +1,5 @@
 #!/bin/sh
 # Installed by `npm install` (prepare script sets core.hooksPath=.githooks).
+# Edmund's machine-wide secret scan runs first. A machine without it skips this line.
+if [ -x "$HOME/.config/git/hooks/pre-commit" ]; then "$HOME/.config/git/hooks/pre-commit" || exit 1; fi
 exec node scripts/check-sensitive.mjs
