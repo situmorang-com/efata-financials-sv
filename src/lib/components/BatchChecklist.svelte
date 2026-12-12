@@ -137,12 +137,25 @@
 		}
 		// Account numbers: match on digits only, so "1234-5678" and "1234 5678"
 		// find the same account. Checks the paid-into account and the recipient's own.
-		if (!/^[\d\s.\-]+$/.test(q)) return false;
+		if (!/^\+?[\d\s.\-]+$/.test(q)) return false;
 		const digits = normalizeAccountNumber(q);
 		if (digits.length < 3) return false;
-		return [item.actual_account_number, item.account_number].some((n) =>
-			normalizeAccountNumber(n).includes(digits)
-		);
+		// DANA accounts are phone numbers stored as 628...; also accept 08..., +62 8...
+		// and the 89508... number pasted into the bank portal.
+		const danaQueries =
+			digits.length >= 9
+				? [digits, digits.startsWith('89508') ? digits.slice(5) : ''].filter(Boolean).map(normalizeDanaPhoneNumber)
+				: [];
+		const accounts = [
+			[item.actual_account_number, item.actual_bank_name || item.bank_name],
+			[item.account_number, item.bank_name]
+		];
+		return accounts.some(([number, bank]) => {
+			if (normalizeAccountNumber(number).includes(digits)) return true;
+			if (!isDanaAccount(bank) || danaQueries.length === 0) return false;
+			const phone = normalizeDanaPhoneNumber(number);
+			return !!phone && danaQueries.some((dq) => phone.includes(dq));
+		});
 	}
 
 	function normalizeAccountNumber(value?: string | null): string {
