@@ -125,13 +125,23 @@
 	);
 
 	function matchesSearch(item: BatchItem, query: string): boolean {
-		if (!query.trim()) return true;
-		const q = query.toLowerCase();
-		return (
+		const q = query.trim().toLowerCase();
+		if (!q) return true;
+		if (
 			(item.recipient_name || '').toLowerCase().includes(q) ||
 			(item.transfer_to_name || '').toLowerCase().includes(q) ||
-			(item.actual_bank_name || item.bank_name || '').toLowerCase().includes(q) ||
-			(item.actual_account_number || item.account_number || '').toLowerCase().includes(q)
+			(item.account_holder_name || '').toLowerCase().includes(q) ||
+			(item.actual_bank_name || item.bank_name || '').toLowerCase().includes(q)
+		) {
+			return true;
+		}
+		// Account numbers: match on digits only, so "1234-5678" and "1234 5678"
+		// find the same account. Checks the paid-into account and the recipient's own.
+		if (!/^[\d\s.\-]+$/.test(q)) return false;
+		const digits = normalizeAccountNumber(q);
+		if (digits.length < 3) return false;
+		return [item.actual_account_number, item.account_number].some((n) =>
+			normalizeAccountNumber(n).includes(digits)
 		);
 	}
 
@@ -1145,7 +1155,7 @@
 							type="text"
 							bind:value={searchQuery}
 							use:searchShortcut={() => (searchQuery = '')}
-							placeholder="Cari nama atau bank..."
+							placeholder="Cari nama, bank, atau no. rekening..."
 							aria-keyshortcuts="/ Control+K Meta+K"
 							class="glass-input rounded-full pl-9 pr-14 py-2 text-white text-sm placeholder-white/30 w-full focus:outline-none focus:ring-2 focus:ring-white/20"
 						/>
